@@ -40,7 +40,7 @@ La falta de monitoreo continuo en microclimas específicos impide a la població
 El sistema se basa en un paradigma de computación en el borde (*Edge Computing*). Los sensores recolectan datos, el ESP32 procesa estos datos localmente mediante algoritmos de inteligencia artificial simplificada y expone los resultados a través de un servidor HTTP embebido.
 
 ### 4.2 Arquitectura software
-Se implementa un esquema de multitarea preventiva sobre FreeRTOS. La separación de responsabilidades se define por la afinidad de los núcleos del procesador.
+Se implementa un esquema de multitarea preventiva sobre FreeRTOS. La separación de responsabilidades se define por la afinidad de los núcleos del procesador, tal como se ilustra en el siguiente diagrama de secuencia UML:
 
 ```mermaid
 sequenceDiagram
@@ -70,12 +70,14 @@ sequenceDiagram
     deactivate MX
     C1->>C1: Construir JSON
     C1->>WB: HTTP 200 OK (JSON Data)
-
 ```
 
 #### 4.2.1 Distribución multicore en ESP32
-* **Core 0 (Hardware & Logic):** Ejecuta la tarea `hardwareLogicTask`. Se encarga de la lectura de sensores cada 500ms, ejecución de los modelos de votación, actualización del LCD y control de actuadores (PWM para LED y patrones de tono para el Buzzer).
-* **Core 1 (Communication & Web):** Ejecuta el bucle principal que gestiona el `server.handleClient()`. Este núcleo atiende las peticiones HTTP de los usuarios, sirve el dashboard y gestiona la API REST local.
+
+* **Core 0 (Hardware & Logic): Ejecuta la tarea **hardwareLogicTask**. Se encarga de la lectura de sensores cada 500ms, ejecución de los modelos de votación, actualización del LCD y control de actuadores.
+
+
+* **Core 1 (Communication & Web): Ejecuta el bucle principal que gestiona el **server.handleClient()**. Este núcleo atiende las peticiones HTTP de los usuarios y sirve el dashboard.
 
 
 
@@ -99,6 +101,7 @@ Se implementa un sistema de autenticación basado en cookies de sesión. Al inic
 2.  **MQ135 (Gases):** Sensor de óxido de estaño cuya conductividad varía con la concentración de gases como NH3 y benceno. Requiere un divisor de tensión y calibración de la resistencia de carga (RL) y resistencia en aire limpio (Ro).
 3.  **BME280 (Clima):** Sensor de alta precisión para temperatura y presión, esencial para compensar las derivas de los sensores químicos de gas [6].
 
+A continuación se presenta el diagrama de bloques que integra los componentes físicos del sistema:
 
 ```mermaid
 graph TD
