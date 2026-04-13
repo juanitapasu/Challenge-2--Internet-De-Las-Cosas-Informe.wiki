@@ -42,6 +42,37 @@ El sistema se basa en un paradigma de computación en el borde (*Edge Computing*
 ### 4.2 Arquitectura software
 Se implementa un esquema de multitarea preventiva sobre FreeRTOS. La separación de responsabilidades se define por la afinidad de los núcleos del procesador.
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C0 as ESP32 Core 0 (Hardware)
+    participant MX as Mutex (dataMutex)
+    participant SG as Shared Global Data
+    participant C1 as ESP32 Core 1 (Comms)
+    participant WB as Web Dashboard
+
+    Note over C0: vTaskDelay(500ms)
+    C0->>C0: Leer SEN0177 (UART)
+    C0->>C0: Leer BME280 & MQ135
+    C0->>MX: xSemaphoreTake
+    activate MX
+    C0->>SG: Actualizar variables (pm25, temp, estado)
+    C0->>MX: xSemaphoreGive
+    deactivate MX
+    Note over C0: Actualizar LCD & Alarma
+
+    Note over C1: loop() - server.handleClient()
+    WB->>C1: GET /api/data
+    C1->>MX: xSemaphoreTake
+    activate MX
+    C1->>SG: Leer variables actuales
+    C1->>MX: xSemaphoreGive
+    deactivate MX
+    C1->>C1: Construir JSON
+    C1->>WB: HTTP 200 OK (JSON Data)
+
+```
+
 #### 4.2.1 Distribución multicore en ESP32
 * **Core 0 (Hardware & Logic):** Ejecuta la tarea `hardwareLogicTask`. Se encarga de la lectura de sensores cada 500ms, ejecución de los modelos de votación, actualización del LCD y control de actuadores (PWM para LED y patrones de tono para el Buzzer).
 * **Core 1 (Communication & Web):** Ejecuta el bucle principal que gestiona el `server.handleClient()`. Este núcleo atiende las peticiones HTTP de los usuarios, sirve el dashboard y gestiona la API REST local.
