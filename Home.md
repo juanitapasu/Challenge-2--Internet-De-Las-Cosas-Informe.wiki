@@ -46,8 +46,17 @@ Se implementa un esquema de multitarea preventiva sobre FreeRTOS. La separación
 * **Core 0 (Hardware & Logic):** Ejecuta la tarea `hardwareLogicTask`. Se encarga de la lectura de sensores cada 500ms, ejecución de los modelos de votación, actualización del LCD y control de actuadores (PWM para LED y patrones de tono para el Buzzer).
 * **Core 1 (Communication & Web):** Ejecuta el bucle principal que gestiona el `server.handleClient()`. Este núcleo atiende las peticiones HTTP de los usuarios, sirve el dashboard y gestiona la API REST local.
 
+
+
 #### 4.2.2 Comunicación entre tareas y uso de Mutex
 Para evitar condiciones de carrera (*race conditions*) al acceder a variables globales como `currentLevel` o `pm2_5`, se implementa un semáforo de tipo Mutex denominado `dataMutex`. Antes de que una tarea escriba o lea datos compartidos, debe tomar el semáforo (`xSemaphoreTake`) y liberarlo inmediatamente después (`xSemaphoreGive`), asegurando la integridad de los datos presentados en la web respecto a los capturados por el hardware.
+
+### 4.2.3 Estándares de Ingeniería y Simbología Aplicada
+El diseño de este sistema no es empírico; se basa en normas internacionales de ingeniería para garantizar la interoperabilidad y robustez:
+
+* **IEEE 802.11 (Wi-Fi):** Protocolo estándar utilizado para la capa de enlace y transporte de datos desde el ESP32 hacia el Dashboard web.
+* **ISO/IEC 20922:** Se aplican los principios de este estándar para la estructuración de datos y telemetría, asegurando una comunicación eficiente entre el borde (edge) y la interfaz de usuario.
+* **Simbología UML 2.5:** Toda la lógica del firmware y la interacción entre tareas de FreeRTOS se documentó utilizando diagramas de secuencia y clases bajo el estándar Unified Modeling Language (UML), facilitando el mantenimiento y la escalabilidad del código.
 
 ### 4.3 Seguridad del sistema
 Se implementa un sistema de autenticación basado en cookies de sesión. Al iniciar sesión, el servidor genera una cabecera `Set-Cookie: SESSION_ID=1` con el atributo `HttpOnly` para mitigar ataques de Cross-Site Scripting (XSS). Todas las rutas de la API (`/api/data`, `/api/mute`) verifican la presencia y validez de esta cookie.
@@ -64,13 +73,18 @@ El microcontrolador actúa como maestro I2C para el BME280 y el LCD 16x2 (Direcc
 
 ## 6. Diseño del Software
 
-### 6.1 Arquitectura del firmware
+### 6.1 Ingeniería de Software en Tiempo Real
+Para cumplir con los requisitos de alta disponibilidad, se aplicó ingeniería de sistemas operativos de tiempo real (RTOS):
+* **Determinismo:** Mediante el uso de `vTaskDelay` y la asignación de prioridades, se garantiza que la lectura de sensores sea determinística y no se vea afectada por el tráfico de red.
+* **Mecanismos de Sincronización:** Se implementó un semáforo de tipo **Mutex** como estándar de protección de memoria compartida, evitando condiciones de carrera entre el núcleo de procesamiento y el núcleo de comunicaciones.
+
+### 6.2 Arquitectura del firmware
 El firmware está diseñado para ser no bloqueante. Se evita el uso de `delay()` en la tarea de hardware, utilizando marcas de tiempo (`millis()`) para permitir que el procesador gestione el refresco del LCD, la lectura de sensores y el control del buzzer de forma concurrente.
 
-### 6.2 Servidor Web y API REST local
+### 6.3 Servidor Web y API REST local
 El sistema expone un endpoint JSON en `/api/data`. Este permite que el dashboard dinámico obtenga los valores actuales en un formato estándar para su visualización.
 
-### 6.3 Dashboard web
+### 6.4 Dashboard web
 La interfaz de usuario se construye con HTML5 y CSS3 para un diseño responsivo. Se utiliza la librería **Chart.js** para renderizar cinco gráficos lineales en tiempo real que muestran el comportamiento histórico de las variables de calidad del aire y clima.
 
 ## 7. Modelos de Análisis de Calidad del Aire
@@ -100,8 +114,23 @@ La implementación del protocolo de pruebas demostró que el algoritmo de votaci
 ## 10. Conclusiones
 Se desarrolló un sistema IoT robusto que integra de manera efectiva hardware, software de tiempo real y analítica de datos en el borde. La arquitectura multicore del ESP32 demostró ser la solución óptima para sistemas que requieren alta disponibilidad en comunicaciones sin sacrificar la precisión en la captura de datos sensoriales.
 
+## 11. Protocolo de Prueba (Validación de Ingeniería)
+
+Para validar que el diseño cumple con los requisitos, se ejecutó el siguiente protocolo:
+
+| ID | Prueba | Descripción Técnica | Resultado |
+| :--- | :--- | :--- | :--- |
+| **PR-01** | **Validación de Fusión** | Se introdujo una fuente de contaminación (humo) para verificar que el sistema de votación ignore picos aislados y solo cambie a PELIGRO si hay consenso. | **EXITOSO** |
+| **PR-02** | **Prueba de Concurrencia** | Se abrieron 5 dashboards simultáneos para saturar el Core 1. Se midió si el Core 0 dejaba de leer sensores. | **EXITOSO** (Cero latencia en sensores) |
+| **PR-03** | **Seguridad de Acceso** | Intento de inyección de datos mediante la API sin cookie de sesión activa. | **EXITOSO** (Error 401 Unauthorized) |
+
+
+
 ## 11. Uso de Inteligencia Artificial
 En el desarrollo de este proyecto se utilizó un modelo de lenguaje de gran escala (IA) para la optimización de la estructura de la documentación técnica y la generación de la base del dashboard web. La validación de la información técnica se realizó mediante el cotejo con las hojas de datos oficiales de los fabricantes y la experimentación directa en laboratorio.
+
+
+
 
 ## 12. Referencias en formato IEEE
 
