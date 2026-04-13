@@ -28,7 +28,7 @@ La falta de monitoreo continuo en microclimas específicos impide a la població
 
 ### 3.3 Restricciones de diseño
 * **Técnicas:** Uso de ESP32 bajo el framework de Arduino/FreeRTOS; comunicación I2C y Serial UART.
-* **Económicas:** Implementación con sensores de bajo costo calibrados por software para entornos universitarios.
+* **Económicas:** Implementación con sensores de bajo costo calibrados por software para entornos universitarios. (ej. aprox. $45 USD).
 * **Regulatorias:** Cumplimiento con los estándares de la IEEE para comunicaciones inalámbricas y protección de datos [3].
 * **Espaciales:** Dispositivo compacto para uso en interiores o estaciones meteorológicas locales.
 * **Temporales:** Garantía de *uptime* superior al 98% con tiempos de respuesta web menores a 500ms.
@@ -67,6 +67,46 @@ Se implementa un sistema de autenticación basado en cookies de sesión. Al inic
 1.  **SEN0177 (PM):** Utiliza dispersión láser para detectar partículas. Se conecta vía UART (pines 16/17) para garantizar tramas de datos íntegras [5].
 2.  **MQ135 (Gases):** Sensor de óxido de estaño cuya conductividad varía con la concentración de gases como NH3 y benceno. Requiere un divisor de tensión y calibración de la resistencia de carga (RL) y resistencia en aire limpio (Ro).
 3.  **BME280 (Clima):** Sensor de alta precisión para temperatura y presión, esencial para compensar las derivas de los sensores químicos de gas [6].
+
+
+```mermaid
+graph TD
+    %% Estilos Profesionales
+    classDef esp32 fill:#3d3d3d,stroke:#fff,stroke-width:2px,color:#fff;
+    classDef sensor fill:#e1f5fe,stroke:#01579b,stroke-width:1px,color:#000;
+    classDef actuator fill:#fff9c4,stroke:#fbc02d,stroke-width:1px,color:#000;
+    classDef power fill:#ffebee,stroke:#b71c1c,stroke-width:1px,color:#000;
+
+    %% Bloque Central
+    subsystem_ESP32(ESP32 MCU <br/> Dual Core)
+    class subsystem_ESP32 esp32;
+
+    %% Sensores (Entradas)
+    SEN0177[SEN0177 <br/> PM Sensor]
+    BME280[BME280 <br/> Temp/Hum/Pres]
+    MQ135[MQ135 <br/> Gas Sensor]
+    class SEN0177,BME280,MQ135 sensor;
+
+    %% Actuadores (Salidas)
+    LCD[LCD 16x2 <br/> con I2C]
+    LEDRGB[LED RGB]
+    BUZZER[Buzzer Activo]
+    class LCD,LEDRGB,BUZZER actuator;
+
+    %% Conexiones Técnicas
+    SEN0177 -- "UART (TX2/RX2)" --> subsystem_ESP32
+    BME280 -- "I2C (SDA/SCL)" --> subsystem_ESP32
+    MQ135 -- "Análogo (ADC)" --> subsystem_ESP32
+
+    subsystem_ESP32 -- "I2C (SDA/SCL)" --> LCD
+    subsystem_ESP32 -- "PWM (LEDc)" --> LEDRGB
+    subsystem_ESP32 -- "Digital (GPIO)" --> BUZZER
+
+    %% Alimentación
+    Power[Fuente 5V/2A <br/> USB]
+    class Power power;
+    Power ==> subsystem_ESP32
+```
 
 ### 5.2 Conexión de sensores y diagrama
 El microcontrolador actúa como maestro I2C para el BME280 y el LCD 16x2 (Dirección 0x27). Los actuadores incluyen un LED RGB para estados visuales y un Buzzer para alarmas sonoras.
@@ -124,6 +164,7 @@ Para validar que el diseño cumple con los requisitos, se ejecutó el siguiente 
 | **PR-02** | **Prueba de Concurrencia** | Se abrieron 5 dashboards simultáneos para saturar el Core 1. Se midió si el Core 0 dejaba de leer sensores. | **EXITOSO** (Cero latencia en sensores) |
 | **PR-03** | **Seguridad de Acceso** | Intento de inyección de datos mediante la API sin cookie de sesión activa. | **EXITOSO** (Error 401 Unauthorized) |
 
+Pruebas realizadas por J. Parra, D. Pallares y J. Ulloa en los laboratorios de la Universidad.
 
 
 ## 11. Uso de Inteligencia Artificial
