@@ -166,12 +166,14 @@ El protocolo permitió validar con éxito la conectividad, la visualización loc
 10. Para validar la alarma, introducir una fuente controlada de humo o incremento de partículas; para validar el control remoto, silenciar la alarma desde el dashboard.
 
 ## 13. Roles y contribuciones del equipo
-Esta sección debe completarse antes de la entrega final con el detalle real de responsabilidades asumidas por cada integrante durante diseño, implementación, integración, pruebas y documentación. Se deja una estructura sugerida para diligenciamiento.
+
+La asignación de roles y contribuciones del equipo se consolidó a partir de las actas de trabajo y validación desarrolladas durante la segunda fase del proyecto. Cada integrante asumió responsabilidades específicas en diseño, implementación, integración, pruebas y documentación, como se resume a continuación:
+
 | Integrante | Rol principal | Actividades desarrolladas | Evidencia / entregable |
 |---|---|---|---|
-| Juanita Parra Suárez | [Completar] | [Completar] | [Completar] |
-| Daniel Felipe Pallares Klein | [Completar] | [Completar] | [Completar] |
-| Juan Sebastián Ulloa Mejía | [Completar] | [Completar] | [Completar] |
+| **Juanita Parra Suárez** | **Líder de arquitectura de software y documentación técnica** | Programación de tareas en **FreeRTOS** y definición de sincronización mediante **Mutex** para proteger la memoria compartida. Finalización de la **interfaz web responsiva** y validación de criterios de diseño visual. Auditoría final de la **Wiki**, revisión de restricciones económicas y sociales, y verificación del cumplimiento de estándares **IEEE** y simbología **UML 2.5**. | Implementación de concurrencia segura en el firmware, dashboard responsivo, revisión final de la wiki técnica y validación formal de diagramas y estándares. |
+| **Daniel Felipe Pallares Klein** | **Líder de servidor web embebido y analítica del sistema** | Configuración del **servidor web asíncrono** y soporte a la conectividad del sistema. Ajuste de **centroides para K-Means** y refinamiento del algoritmo de clasificación. Validación de la **estabilidad del servidor bajo carga múltiple** durante las pruebas finales. Responsable de la **carga final del código y README** del proyecto. | Servidor web funcional, ajuste del modelo K-Means, validación de concurrencia/estabilidad y entrega final del código fuente con documentación base. |
+| **Juan Sebastián Ulloa Mejía** | **Líder de integración hardware-dashboard y validación experimental** | Ejecución de **pruebas de lectura serial (PM2.5)** en la fase inicial de integración. Conexión de la **API** con las gráficas dinámicas del dashboard usando **Chart.js**. Verificación de la respuesta física del sistema (**Buzzer/LED**) frente a partículas de humo durante la validación final. Responsable de las **pruebas finales de hardware** y del **video de sustentación**. | Integración entre adquisición de datos y dashboard, validación experimental de sensores y actuadores, pruebas de respuesta física ante humo y material audiovisual de sustentación. |
 
 ## 14. Declaración de uso de inteligencia artificial
 Durante el desarrollo del proyecto se utilizaron herramientas de IA generativa como apoyo a la redacción técnica, revisión de coherencia, estructuración de la wiki, depuración conceptual y generación de borradores para diagramas y descripciones formales. La información producida con apoyo de IA fue contrastada con documentación oficial, hojas de datos, código implementado y validación experimental del prototipo.
