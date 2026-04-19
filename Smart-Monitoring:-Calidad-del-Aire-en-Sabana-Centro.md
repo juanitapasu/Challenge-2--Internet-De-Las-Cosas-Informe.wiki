@@ -7,7 +7,7 @@ Fecha: Abril 2026
 
 ### Integrantes
 - Juanita Parra Suárez — 0000325708  
-- Daniel Felipe Pallares Klein — 0000322826  
+- Daniel Felipe Pallares Kelin — 0000322826  
 - Juan Sebastián Ulloa Mejía — 0000271579  
 
 
@@ -528,8 +528,3 @@ En este sentido, la segunda entrega no reemplaza el trabajo anterior, sino que r
 [3] Real-Time Engineers Ltd., "FreeRTOS Kernel Documentation," 2024. [En línea]. Disponible en: https://www.freertos.org/
 
 [4] Bosch Sensortec, "BME280 Datasheet," [En línea]. Disponible en: https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf
-
-[5] Espressif Systems, "ESP32 Technical Reference Manual," v4.6, 2023. [En línea]. Disponible en: https://docs.espressif.com/
-
-
-
