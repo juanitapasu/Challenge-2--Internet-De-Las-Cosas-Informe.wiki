@@ -10,7 +10,7 @@ Fecha: Abril 2026
 - Daniel Felipe Pallares Klein — 0000322826  
 - Juan Sebastián Ulloa Mejía — 0000271579  
 
-**Integrantes:** Juanita Parra Suárez (0000325708), Daniel Felipe Pallares Klein (0000322826), Juan Sebastián Ulloa Mejía (0000271579)
+
 ## 1. Resumen
 Este informe presenta la segunda entrega del proyecto de monitoreo ambiental para la región Sabana Centro, retomando el trabajo del Challenge 1 y extendiéndolo hacia una solución con conectividad local, tablero web embebido, procesamiento concurrente sobre FreeRTOS y fusión sensorial. En la primera fase se desarrolló un prototipo de bajo costo orientado a monitoreo in situ mediante ESP32, sensores ambientales, visualización local en LCD y alerta sonora. En esta segunda fase, el sistema evoluciona hacia un nodo IoT con arquitectura multicore que integra medición de PM1.0, PM2.5, PM10, NH3 estimado, temperatura, humedad y presión, y expone los resultados en un dashboard accesible desde una WLAN local. La lógica de decisión combina un esquema de K-means conceptual, análisis de tendencia temporal y fusión ambiental, mientras que el servidor web embebido permite autenticación por sesión, consulta histórica reciente y silenciamiento remoto del buzzer. Las pruebas funcionales realizadas demostraron conectividad estable en banda de 2.4 GHz, visualización correcta de variables, respuesta del sistema ante humo generado por soldadura y desactivación de la alarma desde el dashboard.
 ## 2. Continuidad del Challenge 1 y alcance de la segunda entrega
