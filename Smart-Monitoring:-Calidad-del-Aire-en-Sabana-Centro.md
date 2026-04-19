@@ -206,6 +206,28 @@ El segundo votante analiza una ventana corta de muestras y evalúa cambios soste
 El tercer votante usa las variables del BME280 para contextualizar las lecturas de gases y material particulado. La temperatura, humedad y presión funcionan como moduladores del riesgo o del grado de confianza sobre las lecturas.
 ### 8.4 Decisión final
 La clasificación final del sistema se obtiene por mayoría simple entre los tres votantes. Esta estrategia busca reducir falsos positivos y ofrecer una evaluación más robusta que la de un umbral único.
+
+### 8.5 Diagrama lógico de decisión
+
+La clasificación final del sistema se obtiene a partir de tres votantes complementarios: K-means conceptual, análisis de tendencia temporal y fusión ambiental. El siguiente diagrama resume el flujo lógico de decisión:
+
+```mermaid
+flowchart TD
+    A[Lectura de sensores<br/>PM1.0, PM2.5, PM10, NH3, T, H, P] --> B[Normalización y preprocesamiento]
+    B --> C1[Votante 1:<br/>K-means conceptual]
+    B --> C2[Votante 2:<br/>Tendencia temporal]
+    B --> C3[Votante 3:<br/>Fusión ambiental]
+
+    C1 --> D[Mayoría simple]
+    C2 --> D
+    C3 --> D
+
+    D --> E{Estado final}
+    E -->|Normal| F[Sin alarma]
+    E -->|Precaución| G[Monitoreo reforzado]
+    E -->|Peligro| H[Activar buzzer, LED y alerta en dashboard]
+
+
 ## 9. Configuración experimental
 - Las pruebas se realizaron inicialmente en un espacio cerrado con poca ventilación.
 - Se generó humo durante la soldadura de algunos componentes, provocando aumento de material particulado y activación del buzzer.
