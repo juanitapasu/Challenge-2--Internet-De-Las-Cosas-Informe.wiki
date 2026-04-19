@@ -190,11 +190,15 @@ La segunda entrega del proyecto demuestra una evolución clara frente al Challen
 - Explorar endurecimiento de seguridad y configuración de red más flexible para futuras versiones.
 
 ## 16. Referencias
-1. C. A. Pope III et al., “Lung cancer, cardiopulmonary mortality, and long-term exposure to fine particulate air pollution,” Journal of the American Medical Association, vol. 287, no. 9, pp. 1132-1141, 2002.
-1. R. D. Brook et al., “Particulate Matter Air Pollution and Cardiovascular Disease: An Update to the Scientific Statement From the American Heart Association,” Circulation, vol. 121, pp. 2331-2378, 2010.
-1. World Health Organization, WHO Global Air Quality Guidelines: Particulate Matter (PM2.5 and PM10), Ozone, Nitrogen Dioxide, Sulfur Dioxide and Carbon Monoxide, 2021.
-1. Agency for Toxic Substances and Disease Registry (ATSDR), Toxicological Profile for Ammonia.
-1. Espressif Systems, ESP32 Technical Reference Manual, 2023.
-1. Bosch Sensortec, BME280 Environmental Sensor Datasheet, 2021.
-1. Real-Time Engineers Ltd., FreeRTOS Kernel Documentation, 2024.
+[1] World Health Organization, "Ambient (outdoor) air quality and health," WHO Fact Sheets, 2024. [En línea]. Disponible en: https://www.who.int/news-room/fact-sheets/detail/ambient-(outdoor)-air-quality-and-health
+
+[2] Greenpeace Colombia, "La calidad del aire en Colombia sigue siendo una amenaza para la salud pública," 2024. [En línea]. Disponible en: https://www.greenpeace.org/colombia/noticia/campanas/contaminacion/la-calidad-del-aire-en-colombia-sigue-siendo-una-amenaza-para-la-salud-publica/
+
+[3] A. Al-Fuqaha, M. Guizani, M. Mohammadi, M. Aledhari, y M. Ayyash, "Internet of Things: A Survey on Enabled Technologies, Protocols, and Applications," *IEEE Communications Surveys & Tutorials*, vol. 17, no. 4, pp. 2347-2376, 2015.
+
+[4] Espressif Systems, "ESP32 Technical Reference Manual," v4.6, 2023. [En línea]. Disponible en: https://docs.espressif.com/
+
+[5] Real-Time Engineers Ltd., "FreeRTOS Kernel Documentation," 2024. [En línea]. Disponible en: https://www.freertos.org/
+
+[6] Bosch Sensortec, "BME280 Environmental Sensor Datasheet," 2021.
 
