@@ -242,13 +242,11 @@ flowchart TD
 - La alimentación se realizó mediante fuente externa de 5 V / 3 A conectada a la expansion board del ESP32 dentro de una carcasa impresa en 3D.
 - El dashboard fue visualizado desde el mismo celular que suministró la WLAN, usando la IP local reportada por el monitor serial.
 
-![Monitor serial con IP local](e39f4054-00aa-4074-9b41-1e4d194de9ed.png)
+
 ## 10. Resultados y análisis
 El dashboard mostró correctamente las variables instantáneas PM1.0, PM2.5, PM10, NH3 estimado, temperatura, humedad y presión, así como un histórico reciente de las mediciones. Durante la prueba en el espacio cerrado, el sistema detectó incremento de material particulado y activó la alarma sonora; al mover el prototipo a un área más ventilada, el estado volvió a normalidad y la alarma dejó de activarse. Se comprobó además que el buzzer puede silenciarse desde la interfaz web, confirmando la integración entre la lógica embebida y el dashboard.
 Las gráficas observadas durante la validación mostraron una reducción progresiva en las series de PM luego del evento inicial, mientras que las variables meteorológicas permanecieron relativamente estables. Esto sugiere consistencia del sistema frente a cambios del entorno. La conectividad en 2.4 GHz debe documentarse como condición de operación y replicación del prototipo.
-![Vista principal del dashboard](7fa097ef-2443-4494-aab5-6dcb144708b0.png)
-![Histórico de PM](439dda67-2efb-4ddb-9661-1fe01d3fe9da.png)
-![Histórico de NH3](aee7cc24-60b5-47f5-bd4e-c32856892eb9.png)
+
 ## 11. Protocolo de pruebas y autoevaluación
 | ID | Prueba | Resultado esperado | Resultado obtenido |
 |---|---|---|---|
