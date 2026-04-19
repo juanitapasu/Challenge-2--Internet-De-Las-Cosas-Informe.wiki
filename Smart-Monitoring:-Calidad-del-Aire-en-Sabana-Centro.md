@@ -90,7 +90,10 @@ Durante la validación experimental se observó que el sistema se conecta de for
 | RF-08 | Permitir silenciar la alarma física desde el dashboard sin detener el sistema. |
 
 ## 5. Arquitectura del sistema
-El sistema adopta un paradigma de computación en el borde (edge computing). Los sensores recolectan datos, el ESP32 procesa localmente las variables, aplica la lógica de decisión y expone los resultados mediante un servidor HTTP embebido. La arquitectura se divide en adquisición sensorial, procesamiento/decisión, notificación local y visualización web.
+
+El sistema adopta un paradigma de computación en el borde (*edge computing*), en el que la adquisición sensorial, la clasificación del estado ambiental y la activación de actuadores se realizan localmente sobre el ESP32. Para soportar esta lógica sin comprometer la atención del dashboard, la solución se implementa mediante tareas concurrentes gestionadas con FreeRTOS, permitiendo separar el procesamiento de hardware del manejo de comunicaciones y visualización web [3]. La arquitectura resultante se organiza en cuatro bloques principales: adquisición sensorial, procesamiento y decisión, notificación local y visualización remota dentro de la WLAN.
+
+
 ### 5.1 Arquitectura software multicore
 | Componente | Responsabilidad |
 |---|---|
@@ -195,7 +198,8 @@ La lógica anterior restringe el acceso al dashboard principal y fuerza el flujo
 | LED RGB | Estado visual | PWM/GPIO | 3.3 V |
 | Fuente externa | Alimentación del prototipo | DC/USB | 5 V - 3 A |
 
-La base de hardware utilizada en esta segunda fase conserva la selección principal de componentes establecida en el Challenge 1, particularmente el uso del ESP32, los sensores ambientales, la visualización local y el esquema de alerta física, sobre los cuales se añadieron nuevas capacidades de conectividad y control web [1].
+
+La base de hardware implementada en esta segunda fase conserva la selección principal de componentes definida en el Challenge 1, particularmente el uso del ESP32 como unidad central de procesamiento, los sensores ambientales, la visualización local y el esquema de alerta física [1]. Sobre esa base, la presente entrega refuerza la integración del prototipo aprovechando la conectividad Wi-Fi, las interfaces periféricas y la capacidad de procesamiento local del ESP32, mientras que el BME280 aporta medición integrada de temperatura, humedad y presión en un solo módulo, lo que favorece una arquitectura compacta y coherente con los objetivos del sistema [2], [4].
 
 ### 6.2 Asignación de pines
 | Función | Pin ESP32 | Observación |
@@ -521,11 +525,11 @@ En este sentido, la segunda entrega no reemplaza el trabajo anterior, sino que r
 
 [2] Espressif Systems, *ESP32 Series Datasheet*, ver. 5.2, 2025. [En línea]. Disponible en la documentación oficial de Espressif: https://documentation.espressif.com/esp32_datasheet_en.html?q=ESP32%20DATASHEET.
 
-[4] Espressif Systems, "ESP32 Technical Reference Manual," v4.6, 2023. [En línea]. Disponible en: https://docs.espressif.com/
+[3] Real-Time Engineers Ltd., "FreeRTOS Kernel Documentation," 2024. [En línea]. Disponible en: https://www.freertos.org/
 
-[5] Real-Time Engineers Ltd., "FreeRTOS Kernel Documentation," 2024. [En línea]. Disponible en: https://www.freertos.org/
+[4] Bosch Sensortec, "BME280 Datasheet," [En línea]. Disponible en: https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf
 
-[6] Bosch Sensortec, "BME280 Environmental Sensor Datasheet," 2021.
+[5] Espressif Systems, "ESP32 Technical Reference Manual," v4.6, 2023. [En línea]. Disponible en: https://docs.espressif.com/
 
 
 
