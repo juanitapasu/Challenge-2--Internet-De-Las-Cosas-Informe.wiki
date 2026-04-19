@@ -198,22 +198,3 @@ La segunda entrega del proyecto demuestra una evolución clara frente al Challen
 1. Bosch Sensortec, BME280 Environmental Sensor Datasheet, 2021.
 1. Real-Time Engineers Ltd., FreeRTOS Kernel Documentation, 2024.
 
-## 17. Elementos pendientes antes de la publicación final
-- Insertar fotos del montaje físico y, si es posible, de la carcasa impresa en 3D.
-- Agregar el enlace del video demostrativo de máximo 5 minutos.
-- Completar la tabla de roles y contribuciones por integrante.
-- Confirmar o adjuntar los diagramas UML y esquemáticos definitivos del repositorio.
-- Revisar que las credenciales Wi-Fi y contraseñas de prueba no queden expuestas en el material público.
-- Añadir los enlaces exactos de los chats y prompts usados en la sección de IA.
-
-
-## 18. Apéndice - gráficas complementarias de validación
-
-Como soporte adicional de la validación, se anexan capturas complementarias del dashboard correspondientes a temperatura, humedad y presión durante la prueba funcional.
-
-![Temperatura](c721485a-746f-48d9-954b-cf458cff687f.png)
-
-![Humedad](ac5e8a95-efa2-4433-bcdd-a707eadfad2e.png)
-
-![Presión](3978d6ac-2a4e-46d6-8bc8-f7d313e6cb3e.png)
-
