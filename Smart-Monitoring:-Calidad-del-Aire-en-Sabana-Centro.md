@@ -180,7 +180,6 @@ Durante el desarrollo del proyecto se utilizaron herramientas de IA generativa c
 - Herramienta principal utilizada: ChatGPT.
 - Usos principales: redacción técnica, revisión de consistencia, mejora de la estructura documental y apoyo en el análisis de pruebas.
 - No se utilizó IA para fabricar resultados ni sustituir la validación experimental del prototipo.
-- Antes de publicar la entrega debe añadirse la lista final de chats, prompts y enlaces compartidos por el equipo.
 
 ## 15. Conclusiones y trabajo futuro
 La segunda entrega del proyecto demuestra una evolución clara frente al Challenge 1, al transformar un nodo de monitoreo local en una solución IoT con tablero web embebido, conectividad local y arquitectura multicore sobre FreeRTOS. El sistema logró medir variables ambientales relevantes, representar datos instantáneos e históricos, activar alarmas in situ y permitir control remoto del buzzer desde el dashboard. La validación funcional confirmó el comportamiento esperado frente a un evento real de humo y la necesidad operativa de usar redes de 2.4 GHz.
