@@ -75,7 +75,7 @@ Desde la perspectiva de ingeniería, el reto consiste en diseñar un sistema emb
 
 Durante la validación experimental se observó que el sistema se conecta de forma confiable cuando el hotspot o la red inalámbrica opera en **2.4 GHz**, mientras que no logró establecer conexión estable en configuraciones de **5 GHz**. Este comportamiento es consistente con la documentación oficial del fabricante. El datasheet del ESP32 describe el dispositivo como un chip Wi-Fi/Bluetooth de **2.4 GHz** y especifica soporte para **IEEE 802.11 b/g/n**, incluyendo explícitamente **802.11n (2.4 GHz)**. Por tanto, la necesidad de emplear una WLAN en 2.4 GHz no corresponde a una falla del prototipo, sino a una condición técnica propia del hardware seleccionado [2].
 
-> **Nota de redacción técnica:** en este contexto es más preciso hablar de **banda de operación Wi-Fi** o **frecuencia de operación**, y no de “ancho de banda”.
+
 
 ### 4.3 Requerimientos consolidados
 | Código | Descripción |
