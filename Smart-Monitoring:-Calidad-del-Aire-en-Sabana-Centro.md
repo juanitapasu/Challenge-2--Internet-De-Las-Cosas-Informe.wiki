@@ -43,6 +43,7 @@ El Challenge 2 no corresponde a un proyecto independiente, sino a la evolución 
 ## 3. Introducción y contexto del problema
 La contaminación del aire continúa siendo una amenaza significativa para la salud pública debido a la exposición persistente a material particulado fino y gases irritantes. En entornos como Sabana Centro, la combinación de actividad agropecuaria, movilidad, procesos industriales y combustión puede producir microambientes con niveles de contaminación que no siempre son reflejados por las estaciones oficiales. Esto crea la necesidad de sistemas de monitoreo distribuidos, de bajo costo y con capacidad de generar alertas tempranas.
 Desde la perspectiva de ingeniería, el reto consiste en diseñar un sistema embebido que mida variables ambientales relevantes, procese localmente la información, clasifique niveles de riesgo y notifique de manera física y digital a los usuarios autorizados, todo ello con restricciones reales de costo, consumo, conectividad y facilidad de replicación.
+
 ## 4. Solución propuesta
 ### 4.1 Alcance funcional
 - Medición de PM1.0, PM2.5 y PM10 mediante el sensor SEN0177.
@@ -54,12 +55,19 @@ Desde la perspectiva de ingeniería, el reto consiste en diseñar un sistema emb
 - Histórico reciente de variables y botón de silenciamiento remoto de alarma.
 
 ### 4.2 Restricciones de diseño
+
 - Uso obligatorio de ESP32 como plataforma embebida principal.
 - Integración de sensores de bajo costo y disponibilidad comercial.
 - Conectividad local por Wi-Fi sin depender de servicios en la nube ni MQTT.
 - Necesidad de alertas in situ y tablero de control dentro de la WLAN local.
-- Compatibilidad práctica con redes de 2.4 GHz para el ESP32.
+- Compatibilidad práctica con redes de **2.4 GHz** para el ESP32.
 - Operación estable con fuente externa de 5 V / 3 A o alimentación directa por USB.
+
+#### Justificación técnica de la banda Wi-Fi utilizada
+
+Durante la validación experimental se observó que el sistema se conecta de forma confiable cuando el hotspot o la red inalámbrica opera en **2.4 GHz**, mientras que no logró establecer conexión estable en configuraciones de **5 GHz**. Este comportamiento es consistente con la documentación oficial del fabricante. El datasheet del ESP32 describe el dispositivo como un chip Wi-Fi/Bluetooth de **2.4 GHz** y especifica soporte para **IEEE 802.11 b/g/n**, incluyendo explícitamente **802.11n (2.4 GHz)**. Por tanto, la necesidad de emplear una WLAN en 2.4 GHz no corresponde a una falla del prototipo, sino a una condición técnica propia del hardware seleccionado [7].
+
+> **Nota de redacción técnica:** en este contexto es más preciso hablar de **banda de operación Wi-Fi** o **frecuencia de operación**, y no de “ancho de banda”.
 
 ### 4.3 Requerimientos consolidados
 | Código | Descripción |
@@ -114,10 +122,56 @@ sequenceDiagram
     C1->>C1: Construir JSON
     C1->>WB: HTTP 200 OK (JSON Data)
 ```
+El siguiente fragmento evidencia la creación de una tarea específica de hardware fijada al **Core 0**, mientras el bucle principal queda disponible para la atención de clientes web:
 
+```cpp
+xTaskCreatePinnedToCore(
+  hardwareLogicTask,   
+  "TaskHardware",      
+  10000,               
+  NULL,                
+  1,                   
+  &TaskHardware,       
+  0                   
+);
+```
+
+Este esquema permite que la tarea hardwareLogicTask se encargue de la lectura de sensores, ejecución de la lógica de decisión, actualización del LCD y control del buzzer, mientras que la capa de comunicaciones permanece desacoplada para atender el dashboard y la API REST local.
 
 ### 5.2 Seguridad y acceso
-El sistema implementa autenticación local mediante contraseña y cookies de sesión. Las rutas protegidas del dashboard verifican la validez de la sesión antes de exponer datos o permitir acciones como el silenciamiento de la alarma. Este enfoque es suficiente para un entorno de laboratorio o despliegue universitario dentro de una WLAN controlada, aunque no sustituye mecanismos empresariales más robustos.
+El sistema implementa un mecanismo básico de control de acceso mediante autenticación por cookie de sesión. Aunque no corresponde a un esquema de seguridad empresarial, sí resulta adecuado para un entorno académico o de laboratorio dentro de una WLAN controlada.
+
+El siguiente bloque muestra la verificación de sesión activa y la redirección al formulario de inicio de sesión cuando el usuario no está autenticado:
+
+```cpp
+bool is_authenticated() {
+  if (server.hasHeader("Cookie")) {
+    String cookie = server.header("Cookie");
+    if (cookie.indexOf("SESSION_ID=1") != -1) return true;
+  }
+  return false;
+}
+
+void handleRoot() {
+  if (!is_authenticated()) {
+    server.sendHeader("Location", "/login");
+    server.send(303);
+    return;
+  }
+  server.send(200, "text/html", index_html);
+}
+
+void handleLoginGet() {
+  if (is_authenticated()) {
+    server.sendHeader("Location", "/");
+    server.send(303);
+    return;
+  }
+  server.send(200, "text/html", login_html);
+}
+```
+
+La lógica anterior restringe el acceso al dashboard principal y fuerza el flujo de autenticación antes de exponer la interfaz de monitoreo. Esto añade una capa de control mínimo para evitar acceso no autorizado a las rutas de visualización y control.
 
 
 ## 6. Diseño de hardware
@@ -196,21 +250,171 @@ graph TD
 
 
 ## 7. Diseño de software y firmware
+
+
 ### 7.1 Lógica de ejecución
 El firmware está diseñado para ser no bloqueante. Las tareas de lectura, análisis, actualización de LCD y control de alarma se ejecutan periódicamente, mientras el bucle principal atiende el servidor web. Esta separación mejora la responsividad del dashboard sin sacrificar el ciclo crítico de sensores.
+
+
 ### 7.2 Dashboard web y API local
-El dashboard web fue desarrollado con HTML/CSS/JavaScript y muestra tarjetas con valores instantáneos, estado del sistema, evento detectado y un histórico reciente mediante gráficas. El sistema expone una API local para entregar los valores actuales y recibir acciones, entre ellas el silenciamiento remoto de la alarma.
+La comunicación entre el firmware y el dashboard se realiza a través de una API REST local embebida en el ESP32. Esta API entrega las variables actuales del sistema en formato JSON, permitiendo al frontend actualizar tarjetas, estado general y gráficas históricas.
+
+El siguiente fragmento corresponde a la construcción de la respuesta JSON en la ruta `/api/data`:
+
+```cpp
+void handleData() {
+  if (!is_authenticated()) {
+    server.send(401, "text/plain", "Unauthorized");
+    return;
+  }
+
+  // Construir el JSON bloqueando el Mutex para asegurar datos consistentes
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  String json = "{";
+  json += "\"pm1\":" + String(pm1_0) + ",";
+  json += "\"pm25\":" + String(pm2_5) + ",";
+  json += "\"pm10\":" + String(pm10) + ",";
+  json += "\"nh3\":\"" + String(nh3_ppm, 2) + "\",";
+  json += "\"t\":" + (isnan(tempC) ? "null" : String(tempC, 1)) + ",";
+  json += "\"h\":" + (isnan(humRH) ? "null" : String(humRH, 1)) + ",";
+  json += "\"p\":" + (isnan(pres_hPa) ? "null" : String(pres_hPa, 1)) + ",";
+  json += "\"estado\":\"" + currentEstado + "\",";
+  json += "\"causa\":\"" + currentCausa + "\",";
+  json += "\"muted\":" + String(buzzerMuted ? "true" : "false");
+  json += "}";
+  xSemaphoreGive(dataMutex);
+
+  server.send(200, "application/json", json);
+}
+```
+
+Este diseño garantiza que el dashboard consulte un estado consistente del sistema, ya que el acceso a variables compartidas queda protegido por dataMutex durante la construcción del JSON.
+
+
 ### 7.3 Monitor serial
 Durante la validación, el monitor serial se utilizó como mecanismo de verificación de conectividad. El sistema imprime una secuencia de puntos mientras intenta asociarse a la WLAN y, una vez conectado, muestra la IP local del ESP32, la cual es usada para acceder al dashboard desde un navegador.
+
+
 ## 8. Modelos de análisis de calidad del aire
+
+La lógica de decisión implementada en el ESP32 no realiza entrenamiento en tiempo real dentro del microcontrolador. En cambio, utiliza parámetros precalculados obtenidos en una etapa previa de análisis offline. Entre estos parámetros se encuentran centroides para el votante K-means conceptual y percentiles de referencia (`P75`, `P90`) utilizados por las reglas de fusión y tendencia.
+
+Este enfoque permite trasladar al firmware una versión computacionalmente liviana del modelo, manteniendo tiempos de respuesta adecuados para un sistema embebido de bajo costo.
+
 ### 8.1 K-means conceptual
-El primer votante compara el vector de datos actual normalizado contra centroides predefinidos. La distancia euclidiana mínima permite asignar un clúster conceptual asociado a estados de normalidad, precaución o peligro.
-### 8.2 Análisis de tendencia temporal
-El segundo votante analiza una ventana corta de muestras y evalúa cambios sostenidos o abruptos. Si detecta una pendiente positiva relevante antes de alcanzar el umbral crítico absoluto, genera una alerta temprana.
-### 8.3 Fusión ambiental
-El tercer votante usa las variables del BME280 para contextualizar las lecturas de gases y material particulado. La temperatura, humedad y presión funcionan como moduladores del riesgo o del grado de confianza sobre las lecturas.
+El primer votante del sistema compara el vector normalizado de entrada con centroides predefinidos y asigna el clúster cuya distancia euclidiana sea mínima. Esta lógica constituye una versión implementable en firmware del componente conceptual basado en K-means.
+
+El siguiente bloque muestra la selección del clúster más cercano:
+
+```cpp
+Level voteKMeans(const float x[4], int &bestCluster, float &bestDist){
+  bestDist = 1e9f;
+  for(int k=0; k<K; k++){
+    float d = 0.0f;
+    for(int j=0; j<4; j++) d += sqf(CENTROIDS[k][j] - x[j]);
+    if(d < bestDist){ 
+      bestDist = d; 
+      bestCluster = k; 
+    }
+  }
+  return (Level)CLUSTER_LEVEL[bestCluster];
+}
+```
+
+En este caso, 'x' representa el vector de características normalizadas y 'CENTROIDS' almacena los centroides obtenidos previamente en etapa offline. El resultado no entrega directamente una concentración, sino una categoría preliminar de riesgo que luego será combinada con otros votantes.
+
+
+### 8.2 Fusión ambiental
+El segundo componente relevante del sistema corresponde a la fusión ambiental. En esta capa no solo se consideran contaminantes normalizados, sino también variables meteorológicas que pueden modificar el contexto de riesgo o el grado de confianza sobre la lectura.
+
+El siguiente fragmento muestra cómo se integran valores de temperatura, humedad y presión como factores de estrés ambiental:
+
+```cpp
+Level voteFlagsFusion(const float x[4], float t, float h, float p){
+  int danger = 0;
+  int caution = 0;
+
+  for(int j=0; j<4; j++){
+    if(x[j] > P90[j]) danger++;
+    else if(x[j] > P75[j]) caution++;
+  }
+
+  int envStress = 0;
+
+  if(!isnan(t)) {
+    if(t > 30.0f || t < 5.0f) envStress += 1;
+  }
+  if(!isnan(h)) {
+    if(h > 75.0f) envStress += 1;
+  }
+  if(!isnan(p)) {
+    // Calibrado para la altitud de la Sabana de Bogotá
+    if(p < 710.0f || p > 770.0f) envStress += 1;
+  }
+
+  if(danger >= 2) return PELIGRO;
+  if(danger == 1 && envStress >= 1) return PELIGRO;
+  if((danger + caution) >= 2) return PRECAUCION;
+  if((danger + caution) == 1 && envStress >= 2) return PRECAUCION;
+
+  return NORMAL;
+}
+```
+
+La lógica anterior permite modular la clasificación de riesgo a partir de percentiles (P75, P90) y del contexto atmosférico medido por el BME280. Esto mejora la interpretación del estado ambiental respecto a un enfoque basado únicamente en umbrales absolutos.
+
+
+### 8.3 Análisis de tendencia temporal
+
+El tercer votante se basa en el comportamiento temporal reciente de las variables. Su objetivo es detectar incrementos sostenidos o súbitos antes de que las magnitudes absolutas alcancen niveles extremos.
+
+El siguiente bloque implementa la lógica de tendencia sobre una ventana deslizante:
+
+```cpp
+Level voteTrend(){
+  if(histCount < WIN) return NORMAL;
+
+  int i_now  = (histIdx - 1 + WIN) % WIN;
+  int i_prev = (histIdx - 4 + WIN) % WIN;
+
+  float dp = histPM25[i_now] - histPM25[i_prev];
+  float dn = histNH3[i_now]  - histNH3[i_prev];
+
+  if((dp > 0.0f && histPM25[i_now] > P75[1]) ||
+     (dn > 0.0f && histNH3[i_now] > P75[3])){
+    if(histPM25[i_now] > P90[1] || histNH3[i_now] > P90[3]) return PELIGRO;
+    return PRECAUCION;
+  }
+
+  return NORMAL;
+}
+```
+
+Este votante no depende únicamente del valor instantáneo, sino de la variación observada entre muestras recientes. Así, el sistema puede anticipar escenarios de deterioro antes de que se consolide un evento crítico.
+
+
 ### 8.4 Decisión final
-La clasificación final del sistema se obtiene por mayoría simple entre los tres votantes. Esta estrategia busca reducir falsos positivos y ofrecer una evaluación más robusta que la de un umbral único.
+
+La clasificación final del sistema se obtiene mediante un mecanismo de mayoría simple entre los tres votantes implementados: K-means conceptual, tendencia temporal y fusión ambiental.
+
+El siguiente bloque resume la lógica de decisión final:
+
+```cpp
+Level majority(Level a, Level b, Level c){
+  int counts[3] = {0,0,0};
+  counts[(int)a]++; 
+  counts[(int)b]++; 
+  counts[(int)c]++;
+
+  int best = 0;
+  if(counts[1] > counts[best]) best = 1;
+  if(counts[2] > counts[best]) best = 2;
+
+  return (Level)best;
+}
+```
+
+Este enfoque permite combinar tres criterios complementarios sin depender exclusivamente de una sola fuente de decisión. La mayoría simple reduce sensibilidad a ruido puntual y mejora la robustez del sistema frente a lecturas aisladas o fluctuaciones breves.
 
 ### 8.5 Diagrama lógico de decisión
 
@@ -308,4 +512,6 @@ La segunda entrega del proyecto demuestra una evolución clara frente al Challen
 [5] Real-Time Engineers Ltd., "FreeRTOS Kernel Documentation," 2024. [En línea]. Disponible en: https://www.freertos.org/
 
 [6] Bosch Sensortec, "BME280 Environmental Sensor Datasheet," 2021.
+
+[7] Espressif Systems, *ESP32 Series Datasheet*, ver. 5.2, 2025. [En línea]. Disponible en la documentación oficial de Espressif.
 
