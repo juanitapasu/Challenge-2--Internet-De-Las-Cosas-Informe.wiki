@@ -12,9 +12,13 @@ Fecha: Abril 2026
 
 
 ## 1. Resumen
-Este informe presenta la segunda entrega del proyecto de monitoreo ambiental para la región Sabana Centro, retomando el trabajo del Challenge 1 y extendiéndolo hacia una solución con conectividad local, tablero web embebido, procesamiento concurrente sobre FreeRTOS y fusión sensorial. En la primera fase se desarrolló un prototipo de bajo costo orientado a monitoreo in situ mediante ESP32, sensores ambientales, visualización local en LCD y alerta sonora. En esta segunda fase, el sistema evoluciona hacia un nodo IoT con arquitectura multicore que integra medición de PM1.0, PM2.5, PM10, NH3 estimado, temperatura, humedad y presión, y expone los resultados en un dashboard accesible desde una WLAN local. La lógica de decisión combina un esquema de K-means conceptual, análisis de tendencia temporal y fusión ambiental, mientras que el servidor web embebido permite autenticación por sesión, consulta histórica reciente y silenciamiento remoto del buzzer. Las pruebas funcionales realizadas demostraron conectividad estable en banda de 2.4 GHz, visualización correcta de variables, respuesta del sistema ante humo generado por soldadura y desactivación de la alarma desde el dashboard.
+
+Este informe presenta la segunda entrega del proyecto de monitoreo ambiental para la región Sabana Centro, la cual retoma y amplía el prototipo desarrollado en el Challenge 1. En la primera fase se definió el problema ambiental, se seleccionó el ESP32 como plataforma embebida principal, se integraron sensores ambientales de bajo costo y se implementó un esquema de monitoreo in situ con visualización local en LCD y alerta sonora mediante buzzer [1]. Sobre esa base, la presente entrega evoluciona la solución hacia un nodo IoT con arquitectura multicore sobre FreeRTOS, conectividad local mediante WLAN, dashboard web embebido y un esquema de decisión basado en K-means conceptual, análisis de tendencia temporal y fusión ambiental. Las pruebas funcionales realizadas demostraron visualización correcta de variables, acceso al dashboard desde red local, respuesta del sistema ante humo generado por soldadura y silenciamiento remoto de la alarma desde la interfaz web.
+
 ## 2. Continuidad del Challenge 1 y alcance de la segunda entrega
-El Challenge 2 no corresponde a un proyecto independiente, sino a la evolución del prototipo construido en el Challenge 1. La primera entrega se concentró en el problema ambiental, la justificación de contaminantes, el diseño inicial del nodo embebido, la selección de componentes, la clasificación local del riesgo y la notificación in situ mediante LCD y buzzer. Sobre esa base se desarrolló la segunda fase, cuyo objetivo principal fue integrar conectividad local, dashboard web, concurrencia segura sobre ESP32 y un esquema de análisis más robusto.
+
+El Challenge 2 no corresponde a un desarrollo aislado, sino a la evolución directa del prototipo construido en el Challenge 1. En la primera entrega se documentaron el problema ambiental en Sabana Centro, la selección del hardware base, el enfoque de monitoreo autónomo, la visualización local mediante LCD, la alerta sonora in situ, el modelado inicial del sistema y las consideraciones eléctricas y de integración del prototipo [1]. A partir de esa base, la segunda fase incorpora conectividad local, servidor HTTP embebido, dashboard responsive, concurrencia segura sobre ESP32 y una lógica de análisis más robusta para la clasificación del estado ambiental.
+
 ### 2.1 Síntesis de lo alcanzado en el Challenge 1
 - Definición del problema ambiental en la región Sabana Centro y su relación con salud pública.
 - Selección del ESP32 como plataforma embebida principal.
@@ -22,6 +26,8 @@ El Challenge 2 no corresponde a un proyecto independiente, sino a la evolución 
 - Desarrollo de una lógica local de clasificación y alerta in situ.
 - Visualización local de variables y estado ambiental en LCD I2C.
 - Diseño conceptual de arquitectura, BOM, UML y consideraciones eléctricas.
+
+Los elementos anteriores constituyen la base técnica y conceptual heredada del Challenge 1, sobre la cual se construye la arquitectura conectada y la validación funcional desarrollada en esta segunda entrega [1].
 
 ### 2.2 Aportes nuevos del Challenge 2
 - Migración a una arquitectura multicore basada en FreeRTOS.
@@ -39,6 +45,8 @@ El Challenge 2 no corresponde a un proyecto independiente, sino a la evolución 
 | Visualización | LCD local | LCD local + dashboard responsive |
 | Control de alarma | Buzzer local | Buzzer local + silenciamiento remoto desde dashboard |
 | Análisis | Clasificación local inicial | Triple votación y fusión sensorial |
+
+La comparación anterior resume la transición desde un prototipo autónomo orientado a monitoreo y alerta local hacia una solución IoT más completa, con visualización web, conectividad local y arquitectura multicore, manteniendo la continuidad funcional definida en la primera entrega [1].
 
 ## 3. Introducción y contexto del problema
 La contaminación del aire continúa siendo una amenaza significativa para la salud pública debido a la exposición persistente a material particulado fino y gases irritantes. En entornos como Sabana Centro, la combinación de actividad agropecuaria, movilidad, procesos industriales y combustión puede producir microambientes con niveles de contaminación que no siempre son reflejados por las estaciones oficiales. Esto crea la necesidad de sistemas de monitoreo distribuidos, de bajo costo y con capacidad de generar alertas tempranas.
@@ -65,7 +73,7 @@ Desde la perspectiva de ingeniería, el reto consiste en diseñar un sistema emb
 
 #### Justificación técnica de la banda Wi-Fi utilizada
 
-Durante la validación experimental se observó que el sistema se conecta de forma confiable cuando el hotspot o la red inalámbrica opera en **2.4 GHz**, mientras que no logró establecer conexión estable en configuraciones de **5 GHz**. Este comportamiento es consistente con la documentación oficial del fabricante. El datasheet del ESP32 describe el dispositivo como un chip Wi-Fi/Bluetooth de **2.4 GHz** y especifica soporte para **IEEE 802.11 b/g/n**, incluyendo explícitamente **802.11n (2.4 GHz)**. Por tanto, la necesidad de emplear una WLAN en 2.4 GHz no corresponde a una falla del prototipo, sino a una condición técnica propia del hardware seleccionado [7].
+Durante la validación experimental se observó que el sistema se conecta de forma confiable cuando el hotspot o la red inalámbrica opera en **2.4 GHz**, mientras que no logró establecer conexión estable en configuraciones de **5 GHz**. Este comportamiento es consistente con la documentación oficial del fabricante. El datasheet del ESP32 describe el dispositivo como un chip Wi-Fi/Bluetooth de **2.4 GHz** y especifica soporte para **IEEE 802.11 b/g/n**, incluyendo explícitamente **802.11n (2.4 GHz)**. Por tanto, la necesidad de emplear una WLAN en 2.4 GHz no corresponde a una falla del prototipo, sino a una condición técnica propia del hardware seleccionado [2].
 
 > **Nota de redacción técnica:** en este contexto es más preciso hablar de **banda de operación Wi-Fi** o **frecuencia de operación**, y no de “ancho de banda”.
 
@@ -187,6 +195,8 @@ La lógica anterior restringe el acceso al dashboard principal y fuerza el flujo
 | LED RGB | Estado visual | PWM/GPIO | 3.3 V |
 | Fuente externa | Alimentación del prototipo | DC/USB | 5 V - 3 A |
 
+La base de hardware utilizada en esta segunda fase conserva la selección principal de componentes establecida en el Challenge 1, particularmente el uso del ESP32, los sensores ambientales, la visualización local y el esquema de alerta física, sobre los cuales se añadieron nuevas capacidades de conectividad y control web [1].
+
 ### 6.2 Asignación de pines
 | Función | Pin ESP32 | Observación |
 |---|---|---|
@@ -300,6 +310,8 @@ Durante la validación, el monitor serial se utilizó como mecanismo de verifica
 La lógica de decisión implementada en el ESP32 no realiza entrenamiento en tiempo real dentro del microcontrolador. En cambio, utiliza parámetros precalculados obtenidos en una etapa previa de análisis offline. Entre estos parámetros se encuentran centroides para el votante K-means conceptual y percentiles de referencia (`P75`, `P90`) utilizados por las reglas de fusión y tendencia.
 
 Este enfoque permite trasladar al firmware una versión computacionalmente liviana del modelo, manteniendo tiempos de respuesta adecuados para un sistema embebido de bajo costo.
+
+El enfoque de clasificación multivariable implementado en esta segunda fase mantiene continuidad con la lógica conceptual desarrollada en el Challenge 1, aunque ahora se documenta e integra con mayor claridad dentro de una arquitectura concurrente y un tablero web embebido [1].
 
 ### 8.1 K-means conceptual
 El primer votante del sistema compara el vector normalizado de entrada con centroides predefinidos y asigna el clúster cuya distancia euclidiana sea mínima. Esta lógica constituye una versión implementable en firmware del componente conceptual basado en K-means.
@@ -449,7 +461,9 @@ flowchart TD
 
 ## 10. Resultados y análisis
 El dashboard mostró correctamente las variables instantáneas PM1.0, PM2.5, PM10, NH3 estimado, temperatura, humedad y presión, así como un histórico reciente de las mediciones. Durante la prueba en el espacio cerrado, el sistema detectó incremento de material particulado y activó la alarma sonora; al mover el prototipo a un área más ventilada, el estado volvió a normalidad y la alarma dejó de activarse. Se comprobó además que el buzzer puede silenciarse desde la interfaz web, confirmando la integración entre la lógica embebida y el dashboard.
-Las gráficas observadas durante la validación mostraron una reducción progresiva en las series de PM luego del evento inicial, mientras que las variables meteorológicas permanecieron relativamente estables. Esto sugiere consistencia del sistema frente a cambios del entorno. La conectividad en 2.4 GHz debe documentarse como condición de operación y replicación del prototipo.
+Las gráficas observadas durante la validación mostraron una reducción progresiva en las series de PM luego del evento inicial, mientras que las variables meteorológicas permanecieron relativamente estables. Esto sugiere consistencia del sistema frente a cambios del entorno. La conectividad en 2.4 GHz debe documentarse como condición de operación y replicación del prototipo.      
+
+Estos resultados evidencian una evolución funcional respecto al prototipo previo, ya que mantienen la capacidad de monitoreo y alerta in situ heredada del Challenge 1 y la extienden con conectividad local, visualización web y control remoto de la alarma [1].
 
 ## 11. Protocolo de pruebas y autoevaluación
 | ID | Prueba | Resultado esperado | Resultado obtenido |
@@ -500,12 +514,12 @@ La segunda entrega del proyecto demuestra una evolución clara frente al Challen
 - Documentar y publicar de forma completa roles, video de validación y esquemáticos definitivos.
 - Explorar endurecimiento de seguridad y configuración de red más flexible para futuras versiones.
 
+En este sentido, la segunda entrega no reemplaza el trabajo anterior, sino que representa su extensión natural desde un nodo autónomo de monitoreo local hacia una solución IoT más completa y conectada, manteniendo la continuidad técnica del Challenge 1 [1].
+
 ## 16. Referencias
-[1] World Health Organization, "Ambient (outdoor) air quality and health," WHO Fact Sheets, 2024. [En línea]. Disponible en: https://www.who.int/news-room/fact-sheets/detail/ambient-(outdoor)-air-quality-and-health
+[1] J. Parra Suárez, D. F. Pallares Klein, and J. S. Ulloa Mejía, “Sistema IoT de Bajo Costo para Monitoreo de la Calidad del Aire en la Región Sabana Centro,” GitHub Wiki, Universidad de La Sabana, Mar. 2026. [En línea]. Disponible en: https://github.com/juanitapasu/Challenge-1--Internet-De-Las-Cosas-Informe. [Accedido: abr. 2026].
 
-[2] Greenpeace Colombia, "La calidad del aire en Colombia sigue siendo una amenaza para la salud pública," 2024. [En línea]. Disponible en: https://www.greenpeace.org/colombia/noticia/campanas/contaminacion/la-calidad-del-aire-en-colombia-sigue-siendo-una-amenaza-para-la-salud-publica/
-
-[3] A. Al-Fuqaha, M. Guizani, M. Mohammadi, M. Aledhari, y M. Ayyash, "Internet of Things: A Survey on Enabled Technologies, Protocols, and Applications," *IEEE Communications Surveys & Tutorials*, vol. 17, no. 4, pp. 2347-2376, 2015.
+[2] Espressif Systems, *ESP32 Series Datasheet*, ver. 5.2, 2025. [En línea]. Disponible en la documentación oficial de Espressif: https://documentation.espressif.com/esp32_datasheet_en.html?q=ESP32%20DATASHEET.
 
 [4] Espressif Systems, "ESP32 Technical Reference Manual," v4.6, 2023. [En línea]. Disponible en: https://docs.espressif.com/
 
@@ -513,5 +527,5 @@ La segunda entrega del proyecto demuestra una evolución clara frente al Challen
 
 [6] Bosch Sensortec, "BME280 Environmental Sensor Datasheet," 2021.
 
-[7] Espressif Systems, *ESP32 Series Datasheet*, ver. 5.2, 2025. [En línea]. Disponible en la documentación oficial de Espressif.
+
 
