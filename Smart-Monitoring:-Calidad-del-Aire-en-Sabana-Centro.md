@@ -226,7 +226,7 @@ flowchart TD
     E -->|Normal| F[Sin alarma]
     E -->|Precaución| G[Monitoreo reforzado]
     E -->|Peligro| H[Activar buzzer, LED y alerta en dashboard]
-
+```
 
 ## 9. Configuración experimental
 - Las pruebas se realizaron inicialmente en un espacio cerrado con poca ventilación.
