@@ -77,8 +77,44 @@ El sistema adopta un paradigma de computación en el borde (edge computing). Los
 | Core 1 - Communications | Atiende el bucle principal, despacha peticiones HTTP y entrega los datos al dashboard. |
 | Mutex dataMutex | Protege el acceso concurrente a variables globales compartidas y evita condiciones de carrera. |
 
+El siguiente diagrama de secuencia representa la interacción concurrente entre la tarea de hardware/lógica, la tarea de comunicaciones y el acceso protegido a memoria compartida:
+
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C0 as ESP32 Core 0 (Hardware)
+    participant MX as Mutex (dataMutex)
+    participant SG as Shared Global Data
+    participant C1 as ESP32 Core 1 (Comms)
+    participant WB as Web Dashboard
+
+    Note over C0: vTaskDelay(500ms)
+    C0->>C0: Leer SEN0177 (UART)
+    C0->>C0: Leer BME280 & MQ135
+    C0->>MX: xSemaphoreTake
+    activate MX
+    C0->>SG: Actualizar variables (pm25, temp, estado)
+    C0->>MX: xSemaphoreGive
+    deactivate MX
+    Note over C0: Actualizar LCD & Alarma
+
+    Note over C1: loop() - server.handleClient()
+    WB->>C1: GET /api/data
+    C1->>MX: xSemaphoreTake
+    activate MX
+    C1->>SG: Leer variables actuales
+    C1->>MX: xSemaphoreGive
+    deactivate MX
+    C1->>C1: Construir JSON
+    C1->>WB: HTTP 200 OK (JSON Data)
+```
+
+
 ### 5.2 Seguridad y acceso
 El sistema implementa autenticación local mediante contraseña y cookies de sesión. Las rutas protegidas del dashboard verifican la validez de la sesión antes de exponer datos o permitir acciones como el silenciamiento de la alarma. Este enfoque es suficiente para un entorno de laboratorio o despliegue universitario dentro de una WLAN controlada, aunque no sustituye mecanismos empresariales más robustos.
+
+
 ## 6. Diseño de hardware
 ### 6.1 Bill of Materials (BOM)
 | Componente | Función | Interfaz | Voltaje |
@@ -107,6 +143,52 @@ El sistema implementa autenticación local mediante contraseña y cookies de ses
 - Todos los módulos comparten tierra común (GND).
 - El MQ135 requiere precalentamiento para estabilización y tiene sensibilidad cruzada, por lo que sus lecturas deben interpretarse como estimaciones relativas.
 - La fuente externa de 5 V / 3 A mejora la estabilidad del montaje frente a pruebas prolongadas y al uso simultáneo de sensores y actuadores.
+
+### 6.4 Diagrama de bloques del hardware
+
+El siguiente diagrama resume la integración física entre el ESP32, los sensores, los actuadores y la fuente de alimentación del prototipo:
+
+```mermaid
+graph TD
+    %% Estilos Profesionales
+    classDef esp32 fill:#3d3d3d,stroke:#fff,stroke-width:2px,color:#fff;
+    classDef sensor fill:#e1f5fe,stroke:#01579b,stroke-width:1px,color:#000;
+    classDef actuator fill:#fff9c4,stroke:#fbc02d,stroke-width:1px,color:#000;
+    classDef power fill:#ffebee,stroke:#b71c1c,stroke-width:1px,color:#000;
+
+    %% Bloque Central
+    subsystem_ESP32(ESP32 MCU <br/> Dual Core)
+    class subsystem_ESP32 esp32;
+
+    %% Sensores (Entradas)
+    SEN0177[SEN0177 <br/> PM Sensor]
+    BME280[BME280 <br/> Temp/Hum/Pres]
+    MQ135[MQ135 <br/> Gas Sensor]
+    class SEN0177,BME280,MQ135 sensor;
+
+    %% Actuadores (Salidas)
+    LCD[LCD 16x2 <br/> con I2C]
+    LEDRGB[LED RGB]
+    BUZZER[Buzzer Activo]
+    class LCD,LEDRGB,BUZZER actuator;
+
+    %% Conexiones Técnicas
+    SEN0177 -- "UART (TX2/RX2)" --> subsystem_ESP32
+    BME280 -- "I2C (SDA/SCL)" --> subsystem_ESP32
+    MQ135 -- "Análogo (ADC)" --> subsystem_ESP32
+
+    subsystem_ESP32 -- "I2C (SDA/SCL)" --> LCD
+    subsystem_ESP32 -- "PWM (LEDc)" --> LEDRGB
+    subsystem_ESP32 -- "Digital (GPIO)" --> BUZZER
+
+    %% Alimentación
+    Power[Fuente 5V/2A <br/> USB]
+    class Power power;
+    Power ==> subsystem_ESP32
+```
+
+
+
 
 ## 7. Diseño de software y firmware
 ### 7.1 Lógica de ejecución
