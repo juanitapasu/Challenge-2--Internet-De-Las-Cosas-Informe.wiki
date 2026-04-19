@@ -260,8 +260,11 @@ graph TD
     Power ==> subsystem_ESP32
 ```
 
+### 6.5 Plano eléctrico / esquema de conexión
 
+El siguiente plano eléctrico muestra la conexión física real entre el ESP32, los sensores, los actuadores y la fuente de alimentación. Este esquema complementa la tabla de asignación de pines y facilita la replicación del prototipo, al evidenciar la distribución de señales, alimentación y tierra común del sistema.
 
+![Plano eléctrico del prototipo](https://github.com/juanitapasu/Challenge-1--Internet-De-Las-Cosas-Informe/blob/main/Imagenes/plano_electrico.jpeg?raw=true)
 
 ## 7. Diseño de software y firmware
 
