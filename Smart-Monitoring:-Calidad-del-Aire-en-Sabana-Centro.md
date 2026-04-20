@@ -93,64 +93,100 @@ Durante la validación experimental se observó que el sistema se conecta de for
 
 El sistema adopta un paradigma de computación en el borde (*edge computing*), en el que la adquisición sensorial, la clasificación del estado ambiental y la activación de actuadores se realizan localmente sobre el ESP32. Para soportar esta lógica sin comprometer la atención del dashboard, la solución se implementa mediante tareas concurrentes gestionadas con FreeRTOS, permitiendo separar el procesamiento de hardware del manejo de comunicaciones y visualización web [3]. La arquitectura resultante se organiza en cuatro bloques principales: adquisición sensorial, procesamiento y decisión, notificación local y visualización remota dentro de la WLAN.
 
-
 ### 5.1 Arquitectura software multicore
+
+La lógica del firmware se distribuye de forma concurrente para desacoplar la lectura de sensores y la toma de decisiones del manejo del servidor web embebido. En esta organización, la tarea de **hardware y lógica** se ejecuta en un núcleo dedicado, mientras que el bucle principal queda disponible para la atención de clientes HTTP, autenticación y entrega de datos al dashboard. El acceso a las variables globales compartidas se protege mediante un **mutex**, evitando condiciones de carrera entre lectura, actualización y serialización de datos.
+
 | Componente | Responsabilidad |
 |---|---|
 | Core 0 - Hardware & Logic | Lee SEN0177 por UART, MQ135 por ADC y BME280 por I2C; ejecuta la lógica de votación; actualiza LCD y actuadores. |
-| Core 1 - Communications | Atiende el bucle principal, despacha peticiones HTTP y entrega los datos al dashboard. |
-| Mutex dataMutex | Protege el acceso concurrente a variables globales compartidas y evita condiciones de carrera. |
+| Bucle principal - Communications | Atiende el servidor web, procesa autenticación, despacha peticiones HTTP y entrega datos al dashboard. |
+| Mutex `dataMutex` | Protege el acceso concurrente a variables globales compartidas y evita inconsistencias entre tareas. |
 
-El siguiente diagrama de secuencia representa la interacción concurrente entre la tarea de hardware/lógica, la tarea de comunicaciones y el acceso protegido a memoria compartida:
-
+El siguiente diagrama de secuencia resume la interacción concurrente entre la tarea de hardware/lógica, el servidor web y la memoria compartida protegida:
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C0 as ESP32 Core 0 (Hardware)
-    participant MX as Mutex (dataMutex)
-    participant SG as Shared Global Data
-    participant C1 as ESP32 Core 1 (Comms)
-    participant WB as Web Dashboard
+    participant U as Usuario/Navegador
+    participant W as WebServer ESP32
+    participant M as Mutex dataMutex
+    participant S as Estado global compartido
+    participant H as TaskHardware Core 0
 
-    Note over C0: vTaskDelay(500ms)
-    C0->>C0: Leer SEN0177 (UART)
-    C0->>C0: Leer BME280 & MQ135
-    C0->>MX: xSemaphoreTake
-    activate MX
-    C0->>SG: Actualizar variables (pm25, temp, estado)
-    C0->>MX: xSemaphoreGive
-    deactivate MX
-    Note over C0: Actualizar LCD & Alarma
+    H->>H: Leer SEN0177, MQ135 y BME280
+    H->>M: xSemaphoreTake()
+    M-->>H: acceso concedido
+    H->>S: Actualizar pm1, pm25, pm10, nh3, t, h, p
+    H->>S: Actualizar estado, causa y muted
+    H->>M: xSemaphoreGive()
 
-    Note over C1: loop() - server.handleClient()
-    WB->>C1: GET /api/data
-    C1->>MX: xSemaphoreTake
-    activate MX
-    C1->>SG: Leer variables actuales
-    C1->>MX: xSemaphoreGive
-    deactivate MX
-    C1->>C1: Construir JSON
-    C1->>WB: HTTP 200 OK (JSON Data)
+    U->>W: GET /api/data
+    W->>W: Verificar cookie de sesión
+    alt Usuario autenticado
+        W->>M: xSemaphoreTake()
+        M-->>W: acceso concedido
+        W->>S: Leer variables actuales
+        W->>M: xSemaphoreGive()
+        W-->>U: HTTP 200 + JSON
+    else No autenticado
+        W-->>U: HTTP 401 / redirección a login
+    end
+
+    U->>W: POST /api/mute
+    W->>M: xSemaphoreTake()
+    W->>S: Cambiar buzzerMuted
+    W->>M: xSemaphoreGive()
+    W-->>U: HTTP 200
 ```
+
 El siguiente fragmento evidencia la creación de una tarea específica de hardware fijada al **Core 0**, mientras el bucle principal queda disponible para la atención de clientes web:
 
 ```cpp
 xTaskCreatePinnedToCore(
-  hardwareLogicTask,   
-  "TaskHardware",      
-  10000,               
-  NULL,                
-  1,                   
-  &TaskHardware,       
-  0                   
+  hardwareLogicTask,
+  "TaskHardware",
+  10000,
+  NULL,
+  1,
+  &TaskHardware,
+  0
 );
 ```
 
-Este esquema permite que la tarea hardwareLogicTask se encargue de la lectura de sensores, ejecución de la lógica de decisión, actualización del LCD y control del buzzer, mientras que la capa de comunicaciones permanece desacoplada para atender el dashboard y la API REST local.
+Este esquema permite que `hardwareLogicTask` se encargue de la lectura de sensores, ejecución de la lógica de decisión, actualización del LCD y control del buzzer, mientras que la capa de comunicaciones permanece desacoplada para atender el dashboard y la API REST local.
 
-### 5.2 Seguridad y acceso
-El sistema implementa un mecanismo básico de control de acceso mediante autenticación por cookie de sesión. Aunque no corresponde a un esquema de seguridad empresarial, sí resulta adecuado para un entorno académico o de laboratorio dentro de una WLAN controlada.
+### 5.2 Arquitectura de despliegue y conectividad local
+
+A nivel de despliegue, el ESP32 opera como nodo IoT autónomo y como **servidor web embebido** dentro de una WLAN local en **2.4 GHz**. Los sensores ambientales entregan información al microcontrolador mediante UART, ADC e I2C, mientras que los actuadores locales permiten notificación inmediata en sitio. De forma paralela, un usuario autenticado puede acceder desde un celular o PC conectado a la misma red inalámbrica para consultar el dashboard, revisar el estado ambiental y ejecutar acciones remotas como el silenciamiento del buzzer.
+
+El siguiente diagrama resume la arquitectura física y de conectividad del sistema dentro de la WLAN local:
+
+```mermaid
+flowchart LR
+    subgraph WLAN["WLAN local 2.4 GHz"]
+        USER["Usuario autorizado<br/>Celular o PC con navegador"]
+        ESP["ESP32<br/>Servidor web embebido"]
+    end
+
+    USER <-->|HTTP / Login / Dashboard / API| ESP
+
+    SEN["SEN0177<br/>PM1.0 / PM2.5 / PM10"] -->|UART| ESP
+    MQ["MQ135<br/>NH3 estimado"] -->|ADC| ESP
+    BME["BME280<br/>Temp / Hum / Pres"] -->|I2C| ESP
+
+    ESP -->|I2C| LCD["LCD 16x2"]
+    ESP -->|GPIO| BUZ["Buzzer"]
+    ESP -->|PWM/GPIO| RGB["LED RGB"]
+
+    PWR["Fuente 5 V / 3 A"] --> ESP
+```
+
+Esta organización evidencia que la solución no depende de servicios externos en la nube ni de protocolos como MQTT, ya que la captura, el procesamiento, la visualización y el control ocurren localmente dentro de la red inalámbrica de operación.
+
+### 5.3 Seguridad y acceso
+
+El sistema implementa un mecanismo básico de control de acceso mediante autenticación por contraseña y cookie de sesión. Aunque no corresponde a un esquema de seguridad empresarial, sí resulta adecuado para un entorno académico o de laboratorio dentro de una WLAN controlada. Bajo este enfoque, solo los usuarios autenticados pueden acceder al dashboard principal, consultar la API de datos y ejecutar acciones de control sobre la alarma.
 
 El siguiente bloque muestra la verificación de sesión activa y la redirección al formulario de inicio de sesión cuando el usuario no está autenticado:
 
@@ -182,7 +218,8 @@ void handleLoginGet() {
 }
 ```
 
-La lógica anterior restringe el acceso al dashboard principal y fuerza el flujo de autenticación antes de exponer la interfaz de monitoreo. Esto añade una capa de control mínimo para evitar acceso no autorizado a las rutas de visualización y control.
+La lógica anterior restringe el acceso al dashboard principal y fuerza el flujo de autenticación antes de exponer la interfaz de monitoreo. Esto añade una capa de control mínimo para evitar acceso no autorizado a las rutas de visualización y control, manteniendo coherencia con el requerimiento del reto de limitar el acceso al tablero a dispositivos autorizados dentro de la WLAN local.
+
 
 
 ## 6. Diseño de hardware
@@ -272,6 +309,29 @@ El siguiente plano eléctrico muestra la conexión física real entre el ESP32, 
 ### 7.1 Lógica de ejecución
 El firmware está diseñado para ser no bloqueante. Las tareas de lectura, análisis, actualización de LCD y control de alarma se ejecutan periódicamente, mientras el bucle principal atiende el servidor web. Esta separación mejora la responsividad del dashboard sin sacrificar el ciclo crítico de sensores.
 
+```mermaid
+flowchart TD
+    A[Inicio del ciclo de hardwareLogicTask] --> B[Leer sensores<br/>SEN0177, MQ135, BME280]
+    B --> C[Normalizar variables<br/>PM1, PM25, PM10, NH3]
+    C --> D[Actualizar historial<br/>PM25 y NH3]
+    D --> E[Votante 1:<br/>K-means conceptual]
+    D --> F[Votante 2:<br/>Tendencia temporal]
+    D --> G[Votante 3:<br/>Fusión ambiental]
+    E --> H[Mayoría simple]
+    F --> H
+    G --> H
+    H --> I[Actualizar estado global<br/>estado, causa, nivel]
+    I --> J[Actualizar LED RGB]
+    J --> K{Estado final}
+    K -->|Normal| L[Apagar buzzer]
+    K -->|Precaución| M[Buzzer intermitente lento]
+    K -->|Peligro| N[Buzzer intermitente rápido]
+    L --> O[Actualizar LCD]
+    M --> O
+    N --> O
+    O --> P[vTaskDelay]
+    P --> A
+```
 
 ### 7.2 Dashboard web y API local
 La comunicación entre el firmware y el dashboard se realiza a través de una API REST local embebida en el ESP32. Esta API entrega las variables actuales del sistema en formato JSON, permitiendo al frontend actualizar tarjetas, estado general y gráficas históricas.
