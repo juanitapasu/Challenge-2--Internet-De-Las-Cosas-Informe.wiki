@@ -314,16 +314,56 @@ Durante la validación, el monitor serial se utilizó como mecanismo de verifica
 
 ## 8. Modelos de análisis de calidad del aire
 
-La lógica de decisión implementada en el ESP32 no realiza entrenamiento en tiempo real dentro del microcontrolador. En cambio, utiliza parámetros precalculados obtenidos en una etapa previa de análisis offline. Entre estos parámetros se encuentran centroides para el votante K-means conceptual y percentiles de referencia (`P75`, `P90`) utilizados por las reglas de fusión y tendencia.
+La lógica de decisión implementada en el ESP32 no realiza entrenamiento en tiempo real dentro del microcontrolador. En su lugar, utiliza parámetros precalculados obtenidos en una etapa previa de análisis offline, entre ellos centroides para el votante K-means conceptual y percentiles de referencia (`P75`, `P90`) empleados por las reglas de fusión y tendencia. Este enfoque permite trasladar al firmware una versión computacionalmente liviana del modelo, manteniendo tiempos de respuesta adecuados para un sistema embebido de bajo costo. Además, la clasificación multivariable utilizada en esta segunda fase conserva continuidad con la lógica conceptual desarrollada en el Challenge 1, aunque ahora se documenta con mayor detalle y se integra dentro de una arquitectura concurrente y un tablero web embebido [1].
 
-Este enfoque permite trasladar al firmware una versión computacionalmente liviana del modelo, manteniendo tiempos de respuesta adecuados para un sistema embebido de bajo costo.
+### 8.1 Origen del dataset y parametrización del modelo
 
-El enfoque de clasificación multivariable implementado en esta segunda fase mantiene continuidad con la lógica conceptual desarrollada en el Challenge 1, aunque ahora se documenta e integra con mayor claridad dentro de una arquitectura concurrente y un tablero web embebido [1].
+La etapa de parametrización parte de un dataset estructurado en formato Excel, a partir del cual se seleccionaron las variables PM1, PM2.5, PM10 y NH3 como entrada del proceso de entrenamiento. Antes de ejecutar cualquier algoritmo, el script valida la existencia de las columnas requeridas, convierte los datos a formato numérico, elimina registros inválidos y construye la matriz final que será usada por el modelo. De esta forma, el entrenamiento se apoya únicamente en observaciones consistentes y comparables, evitando que valores faltantes o errores de formato distorsionen los resultados [6], [7].
 
-### 8.1 K-means conceptual
-El primer votante del sistema compara el vector normalizado de entrada con centroides predefinidos y asigna el clúster cuya distancia euclidiana sea mínima. Esta lógica constituye una versión implementable en firmware del componente conceptual basado en K-means.
+```python
+def load_and_clean_excel(path: str, features: list[str]) -> np.ndarray:
+    df = pd.read_excel(path)
 
-El siguiente bloque muestra la selección del clúster más cercano:
+    missing = [c for c in features if c not in df.columns]
+    if missing:
+        raise ValueError(
+            f"Faltan columnas: {missing}\n"
+            f"Columnas disponibles: {df.columns.tolist()}"
+        )
+
+    X = df[features].apply(pd.to_numeric, errors="coerce").dropna()
+
+    if len(X) < 50:
+        raise ValueError(
+            f"Hay muy pocas filas válidas ({len(X)}). "
+            "Revisa NaNs o nombres de columnas."
+        )
+
+    return X.to_numpy(dtype=float)
+```
+
+Este preprocesamiento constituye la base del entrenamiento offline y asegura que los parámetros exportados al firmware provengan de un conjunto de datos depurado y técnicamente utilizable.
+
+### 8.2 K-means conceptual
+
+Una vez construida la matriz de entrada, el entrenamiento compara distintos valores de K mediante la métrica *silhouette score*, con el fin de verificar qué configuración ofrece una segmentación razonable para los datos empleados. A partir de esa validación se adopta **K = 3**, coherente con la necesidad de contar con tres niveles operativos de decisión en el prototipo. El siguiente bloque muestra la lógica empleada para entrenar el modelo y evaluar configuraciones candidatas antes de fijar el modelo final [7].
+
+```python
+def fit_kmeans(X: np.ndarray, k: int) -> KMeans:
+    km = KMeans(n_clusters=k, n_init=20, random_state=42)
+    km.fit(X)
+    return km
+
+def validate_k_candidates(X: np.ndarray, ks: list[int]) -> list[tuple[int, float]]:
+    results = []
+    for k in ks:
+        km = fit_kmeans(X, k)
+        score = silhouette_score(X, km.labels_)
+        results.append((k, float(score)))
+    return results
+```
+
+En el firmware, este entrenamiento se traduce en un votante K-means conceptual que compara cada nueva observación normalizada con centroides previamente calculados y asigna el clúster cuya distancia euclidiana sea mínima. Así, el ESP32 no ejecuta el entrenamiento completo, sino solamente la inferencia ligera necesaria para clasificar el estado ambiental localmente.
 
 ```cpp
 Level voteKMeans(const float x[4], int &bestCluster, float &bestDist){
@@ -340,13 +380,24 @@ Level voteKMeans(const float x[4], int &bestCluster, float &bestDist){
 }
 ```
 
-En este caso, 'x' representa el vector de características normalizadas y 'CENTROIDS' almacena los centroides obtenidos previamente en etapa offline. El resultado no entrega directamente una concentración, sino una categoría preliminar de riesgo que luego será combinada con otros votantes.
+En este contexto, `x` representa el vector de características normalizadas y `CENTROIDS` almacena los centroides obtenidos en la etapa offline. El resultado no entrega directamente una concentración, sino una categoría preliminar de riesgo que posteriormente es combinada con otros votantes.
 
+### 8.3 Fusión ambiental
 
-### 8.2 Fusión ambiental
-El segundo componente relevante del sistema corresponde a la fusión ambiental. En esta capa no solo se consideran contaminantes normalizados, sino también variables meteorológicas que pueden modificar el contexto de riesgo o el grado de confianza sobre la lectura.
+Además del componente basado en clustering, el entrenamiento offline calcula umbrales percentilares por variable. Estos percentiles se utilizan como referencias interpretables de precaución y peligro, reforzando la clasificación del sistema sin depender exclusivamente del clúster asignado. En particular, `P75` se emplea como referencia de advertencia y `P90` como referencia de mayor severidad [7].
 
-El siguiente fragmento muestra cómo se integran valores de temperatura, humedad y presión como factores de estrés ambiental:
+```python
+def compute_percentile_thresholds(X: np.ndarray, features: list[str]) -> dict:
+    p75 = np.percentile(X, P_PRECAUCION, axis=0)
+    p90 = np.percentile(X, P_PELIGRO, axis=0)
+
+    return {
+        f"P{P_PRECAUCION}": {features[i]: float(p75[i]) for i in range(len(features))},
+        f"P{P_PELIGRO}": {features[i]: float(p90[i]) for i in range(len(features))},
+    }
+```
+
+Sobre esta base, el segundo votante del sistema implementa una lógica de fusión ambiental. En esta capa no solo se consideran contaminantes normalizados, sino también variables meteorológicas como temperatura, humedad y presión, ya que estas pueden modificar el contexto de riesgo o la confiabilidad de la lectura.
 
 ```cpp
 Level voteFlagsFusion(const float x[4], float t, float h, float p){
@@ -380,14 +431,11 @@ Level voteFlagsFusion(const float x[4], float t, float h, float p){
 }
 ```
 
-La lógica anterior permite modular la clasificación de riesgo a partir de percentiles (P75, P90) y del contexto atmosférico medido por el BME280. Esto mejora la interpretación del estado ambiental respecto a un enfoque basado únicamente en umbrales absolutos.
+La lógica anterior permite modular la clasificación de riesgo a partir de percentiles y del contexto atmosférico medido por el BME280, mejorando la interpretación del estado ambiental frente a un enfoque basado únicamente en umbrales absolutos.
 
+### 8.4 Análisis de tendencia temporal
 
-### 8.3 Análisis de tendencia temporal
-
-El tercer votante se basa en el comportamiento temporal reciente de las variables. Su objetivo es detectar incrementos sostenidos o súbitos antes de que las magnitudes absolutas alcancen niveles extremos.
-
-El siguiente bloque implementa la lógica de tendencia sobre una ventana deslizante:
+El tercer votante se basa en el comportamiento temporal reciente de las variables. Su propósito es detectar incrementos sostenidos o súbitos antes de que las magnitudes absolutas alcancen niveles extremos, de modo que el sistema pueda anticipar cambios relevantes en el entorno y no solo reaccionar a valores instantáneos.
 
 ```cpp
 Level voteTrend(){
@@ -409,14 +457,31 @@ Level voteTrend(){
 }
 ```
 
-Este votante no depende únicamente del valor instantáneo, sino de la variación observada entre muestras recientes. Así, el sistema puede anticipar escenarios de deterioro antes de que se consolide un evento crítico.
+Este votante no depende únicamente del valor puntual de una muestra, sino de la variación observada dentro de una ventana temporal. Así, el prototipo puede identificar tendencias de deterioro antes de que se consolide un evento claramente crítico.
 
+### 8.5 Exportación de parámetros y decisión final
 
-### 8.4 Decisión final
+Una vez completado el entrenamiento, el script exporta los centroides, el mapeo de clústeres a niveles de riesgo y los umbrales calculados a un archivo JSON. Este archivo funciona como puente entre la etapa de análisis offline y la implementación en el ESP32, ya que permite trasladar al firmware una versión compacta del modelo sin obligar al microcontrolador a ejecutar el proceso completo de entrenamiento [7].
 
-La clasificación final del sistema se obtiene mediante un mecanismo de mayoría simple entre los tres votantes implementados: K-means conceptual, tendencia temporal y fusión ambiental.
+```python
+export = {
+    "features": FEATURES,
+    "data_assumption": "Features are normalized ~[0,1] (as in provided dataset).",
+    "percentile_thresholds": thresholds,
+    "kmeans": {
+        "k": 3,
+        "centroids": [[float(v) for v in row] for row in centroids],
+        "cluster_to_level": {str(k): v for k, v in cluster_to_level.items()},
+    },
+    "validation": {
+        "silhouette_k_candidates": [{"k": k, "silhouette": sc} for k, sc in k_scores],
+        "silhouette_k3": sil,
+        "cluster_distribution": dist,
+    },
+}
+```
 
-El siguiente bloque resume la lógica de decisión final:
+Sobre estos parámetros exportados, la clasificación final del sistema se obtiene mediante un mecanismo de mayoría simple entre los tres votantes implementados: K-means conceptual, tendencia temporal y fusión ambiental.
 
 ```cpp
 Level majority(Level a, Level b, Level c){
@@ -433,9 +498,10 @@ Level majority(Level a, Level b, Level c){
 }
 ```
 
-Este enfoque permite combinar tres criterios complementarios sin depender exclusivamente de una sola fuente de decisión. La mayoría simple reduce sensibilidad a ruido puntual y mejora la robustez del sistema frente a lecturas aisladas o fluctuaciones breves.
+Este enfoque permite combinar tres criterios complementarios sin depender exclusivamente de una sola fuente de decisión. La mayoría simple reduce la sensibilidad frente a ruido puntual y mejora la robustez del sistema ante lecturas aisladas o fluctuaciones breves.
 
-### 8.5 Diagrama lógico de decisión
+
+### 8.6 Diagrama lógico de decisión
 
 La clasificación final del sistema se obtiene a partir de tres votantes complementarios: K-means conceptual, análisis de tendencia temporal y fusión ambiental. El siguiente diagrama resume el flujo lógico de decisión:
 
@@ -485,6 +551,13 @@ Estos resultados evidencian una evolución funcional respecto al prototipo previ
 | PR-08 | Silenciamiento remoto | La alarma física debe poder silenciarse desde el dashboard. | Exitoso |
 
 El protocolo permitió validar con éxito la conectividad, la visualización local y remota, la activación de la alarma y el control del buzzer desde el dashboard. No obstante, todavía existen elementos por fortalecer: ampliar la trazabilidad del monitor serial, aumentar el número de escenarios de prueba y complementar la documentación con fotos del montaje físico, video de validación y asignación explícita de roles por integrante.
+
+### 11.1 Video demostrativo de validación
+
+El video demostrativo de la segunda entrega, donde se evidencia el funcionamiento del prototipo, la conexión del ESP32 a la WLAN local, la visualización en el dashboard, la activación de la alarma in situ y el silenciamiento remoto del buzzer, puede consultarse en el siguiente enlace:
+
+[Ver video demostrativo del prototipo](https://drive.google.com/file/d/1PRkyGBDBBRBatc8bM90yUQjHJFjpp557/view?usp=sharing)
+
 ## 12. Guía de replicación del prototipo
 1. Ensamblar el hardware siguiendo la tabla de pines y compartir GND entre todos los módulos.
 2. Conectar el ESP32 al computador por USB e instalar en el IDE de Arduino las librerías necesarias: Adafruit Unified Sensor, Adafruit BME280 Library, Adafruit BusIO y LiquidCrystal I2C.
@@ -531,3 +604,9 @@ En este sentido, la segunda entrega no reemplaza el trabajo anterior, sino que r
 [3] Real-Time Engineers Ltd., "FreeRTOS Kernel Documentation," 2024. [En línea]. Disponible en: https://www.freertos.org/
 
 [4] Bosch Sensortec, "BME280 Datasheet," [En línea]. Disponible en: https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf
+
+[5] J. Parra Suárez, D. F. Pallares Klein, and J. S. Ulloa Mejía, “Video demostrativo de validación del prototipo de monitoreo ambiental inteligente,” Google Drive video, abr. 2026. [En línea]. Disponible en: https://drive.google.com/file/d/1PRkyGBDBBRBatc8bM90yUQjHJFjpp557/view?usp=sharing
+
+[6] J. S. Ulloa Mejía, “Dataset-IOT,” archivo Excel para entrenamiento del modelo de clasificación ambiental, SharePoint, Universidad de La Sabana, 2026. [En línea]. Disponible en: https://unisabanaedu-my.sharepoint.com/:x:/g/personal/juanulme_unisabana_edu_co/IQD-ZpQ2_0bUTLAQONUqEW-aAaLiNIg9o7LbxnkOuhURJeA?e=ntGRGR
+
+[7] J. P. Suárez, D. F. Pallares Klein, and J. S. Ulloa Mejía, “Script de entrenamiento offline para parametrización del modelo K-means y cálculo de percentiles,” código fuente en Python, Universidad de La Sabana, 2026. :contentReference[oaicite:0]{index=0}
