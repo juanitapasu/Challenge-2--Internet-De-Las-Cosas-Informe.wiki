@@ -609,4 +609,4 @@ En este sentido, la segunda entrega no reemplaza el trabajo anterior, sino que r
 
 [6] J. S. Ulloa Mejía, “Dataset-IOT,” archivo Excel para entrenamiento del modelo de clasificación ambiental, SharePoint, Universidad de La Sabana, 2026. [En línea]. Disponible en: https://unisabanaedu-my.sharepoint.com/:x:/g/personal/juanulme_unisabana_edu_co/IQD-ZpQ2_0bUTLAQONUqEW-aAaLiNIg9o7LbxnkOuhURJeA?e=ntGRGR
 
-[7] J. P. Suárez, D. F. Pallares Klein, and J. S. Ulloa Mejía, “Script de entrenamiento offline para parametrización del modelo K-means y cálculo de percentiles,” código fuente en Python, Universidad de La Sabana, 2026. :contentReference[oaicite:0]{index=0}
+[7] J. P. Suárez, D. F. Pallares Klein, and J. S. Ulloa Mejía, “Script de entrenamiento offline para parametrización del modelo K-means y cálculo de percentiles,” código fuente en Python, Universidad de La Sabana, 2026. :https://github.com/juanitapasu/Challenge-2--Internet-De-Las-Cosas-Informe/blob/main/Codigo_esp/Entrenamiento.py
